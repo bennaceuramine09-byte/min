@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090d20">
+<title>NEON RUSH — سباق النيون</title>
+<style>
+:root{--cyan:#55f6ff;--pink:#ff4fd8;--gold:#ffd36a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d20;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+.overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;background:linear-gradient(135deg,rgba(5,9,25,.88),rgba(12,8,35,.72));backdrop-filter:blur(8px);z-index:5}
+.panel{width:min(520px,100%);padding:25px;border:1px solid #55f6ff55;border-radius:25px;background:linear-gradient(145deg,#111a36ed,#170f30ed);box-shadow:0 0 45px #24d9ff22, inset 0 0 25px #ff4fd811;text-align:center}
+.logo{font-size:clamp(34px,9vw,58px);font-weight:1000;letter-spacing:2px;line-height:1;background:linear-gradient(90deg,var(--cyan),#fff,var(--pink));color:transparent;background-clip:text;text-shadow:0 0 28px #55f6ff44}
+.sub{color:#a9c5df;margin:12px 0 22px}.btn{border:0;border-radius:14px;padding:13px 18px;font-weight:800;font-size:16px;color:#071323;background:linear-gradient(100deg,var(--cyan),#8fffe1);box-shadow:0 6px 22px #55f6ff33;cursor:pointer}.btn.secondary{color:#fff;background:#ffffff12;border:1px solid #ffffff30;box-shadow:none}.btn:active{transform:scale(.97)}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+input{width:100%;margin:8px 0;padding:13px 14px;border-radius:12px;border:1px solid #6eeaff55;background:#070d20;color:#fff;font-size:16px;text-align:center;outline:none}
+.small{font-size:12px;color:#9eb2cb;line-height:1.7}.hidden{display:none!important}
+#hud{position:fixed;z-index:2;inset:12px 12px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;direction:ltr}
+.hudbox{padding:9px 13px;border:1px solid #65edff66;border-radius:14px;background:#08152bc9;box-shadow:0 0 18px #39eaff22;min-width:88px;text-align:center}
+.hudbox b{display:block;color:var(--cyan);font-size:22px}.hudbox span{font-size:10px;color:#a9c8db;letter-spacing:1px}
+#toast{position:fixed;z-index:8;left:50%;top:18%;transform:translateX(-50%);background:#101d37eF;border:1px solid #55f6ff88;border-radius:12px;padding:10px 16px;display:none;text-align:center}
+#controls{position:fixed;z-index:3;bottom:20px;left:0;right:0;display:flex;justify-content:space-between;padding:0 22px;pointer-events:none;direction:ltr}
+.pad{display:flex;gap:12px;pointer-events:auto}.ctrl{width:66px;height:66px;border-radius:20px;border:1px solid #8af8ff99;background:#0a1a31bb;color:#fff;font-size:28px;box-shadow:0 0 22px #55f6ff33;touch-action:none}
+#nitro{width:78px;border-color:#ff64dc99;color:#ffb5ee;font-size:13px;font-weight:900}
+#mobileHint{position:fixed;z-index:2;bottom:98px;left:0;right:0;text-align:center;color:#d7e8ff88;font-size:11px;pointer-events:none}
+#roomInfo{font-size:12px;color:#8ffaff;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud" class="hidden">
+ <div class="hudbox"><b id="speed">0</b><span>KM/H</span></div>
+ <div class="hudbox"><b id="distance">0</b><span>METERS</span></div>
+ <div class="hudbox"><b id="position">1/1</b><span>RACERS</span></div>
+</div>
+<div id="controls" class="hidden">
+ <div class="pad"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+ <button class="ctrl" id="nitro">NITRO</button>
+</div>
+<div id="mobileHint" class="hidden">المس ◀ ▶ للتحرك — اضغط NITRO للاندفاع</div>
+<div id="toast"></div>
+<section id="menu" class="overlay">
+ <div class="panel">
+  <div class="logo">NEON RUSH</div>
+  <div class="sub">سباق النيون • انطلق نحو القمة</div>
+  <p class="small">طريق ليلي مضيء، سيارات مستقبلية، وموسيقى إلكترونية حماسية.</p>
+  <div class="row"><button class="btn" id="start">ابدأ السباق</button><button class="btn secondary" id="sound">🔊 الصوت: تشغيل</button></div>
+  <div style="height:16px"></div>
+  <div style="border-top:1px solid #ffffff20;padding-top:15px">
+   <b>العب مع صديقك Online</b>
+   <input id="room" maxlength="12" placeholder="اكتب اسم الغرفة (مثلاً RACE7)">
+   <div class="row"><button class="btn secondary" id="createRoom">إنشاء / دخول غرفة</button></div>
+   <div id="roomInfo">اللعب الفردي يعمل الآن. فعّل Firebase حسب دليل الإعداد لتفعيل اللعب الجماعي.</div>
+  </div>
+  <p class="small">التحكم: الأسهم أو A / D على الكمبيوتر، وأزرار اللمس على الهاتف.</p>
+ </div>
+</section>
+<section id="end" class="overlay hidden">
+ <div class="panel"><div class="logo" style="font-size:38px">FINISH!</div><h2>انتهى السباق</h2><p id="result">مسافة رائعة!</p><button class="btn" id="again">سباق جديد</button><button class="btn secondary" id="home">القائمة الرئيسية</button></div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<!-- Firebase (اختياري للعب الجماعي): أضف SDK وإعدادات مشروعك حسب README -->
+<script>
+(() => {
+const $=id=>document.getElementById(id);
+const game=$('game');
+let scene,camera,renderer,car,roadGroup,clock,playing=false,muted=false;
+let speed=0,dist=0,lane=0,steer=0,nitro=0,roadLines=[],obstacles=[],players={},lastSend=0;
+let audioCtx=null, musicTimer=null, musicStep=0;
+const config={firebaseEnabled:false}; // غيّرها إلى true بعد إضافة إعدادات Firebase في قسم README
+function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2500)}
+function init3D(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x080d20);scene.fog=new THREE.Fog(0x080d20,28,145);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);camera.position.set(0,5.2,10.5);camera.lookAt(0,1,-7);
+ renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;game.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0x9adfff,0x17102d,2));
+ const key=new THREE.DirectionalLight(0xffffff,1.4);key.position.set(-5,10,7);scene.add(key);
+ const roadMat=new THREE.MeshStandardMaterial({color:0x171d31,roughness:.9});
+ const road=new THREE.Mesh(new THREE.PlaneGeometry(12,220),roadMat);road.rotation.x=-Math.PI/2;road.position.z=-75;scene.add(road);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,260),new THREE.MeshStandardMaterial({color:0x080f22}));ground.rotation.x=-Math.PI/2;ground.position.set(0,-.08,-75);scene.add(ground);
+ const edgeMat=new THREE.MeshBasicMaterial({color:0x35eaff});
+ for(const x of [-6,6]){let e=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,220),edgeMat);e.position.set(x,.06,-75);scene.add(e)}
+ const dashMat=new THREE.MeshBasicMaterial({color:0x9aaac8});
+ for(let z=10;z>-190;z-=9)for(let x of [-2,2]){let d=new THREE.Mesh(new THREE.BoxGeometry(.07,.025,4),dashMat);d.position.set(x,.025,z);scene.add(d);roadLines.push(d)}
+ // skyline + neon pylons
+ for(let i=0;i<42;i++){
+  const side=i%2?1:-1,z=-Math.random()*190+15,h=3+Math.random()*12,w=2+Math.random()*3;
+  const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,w),new THREE.MeshStandardMaterial({color:i%3?0x17264b:0x281746,emissive:i%2?0x102b5b:0x3b104b,emissiveIntensity:.65}));
+  b.position.set(side*(9+Math.random()*13),h/2,z);scene.add(b);
+  for(let j=0;j<3;j++){let win=new THREE.Mesh(new THREE.BoxGeometry(.09,.35,.6),new THREE.MeshBasicMaterial({color:j%2?0x55f6ff:0xff4fd8}));win.position.set(b.position.x-side*(w/2+.05),1+j*1.4,z);scene.add(win)}
+ }
+ car=makeCar(0x19dfff);car.position.set(0,0,3);scene.add(car);
+ // decorative rivals / traffic
+ for(let i=0;i<7;i++){let o=makeCar([0xff4f9a,0xffc857,0x8e7dff][i%3]);o.position.set([-4,-1.3,1.3,4][i%4],0,-18-i*23);scene.add(o);obstacles.push(o)}
+ clock=new THREE.Clock();animate();
+}
+function makeCar(color){
+ const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.55,.48,2.8),new THREE.MeshStandardMaterial({color,metalness:.35,roughness:.35,emissive:color,emissiveIntensity:.12}));body.position.y=.65;g.add(body);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.12,.62,1.35),new THREE.MeshStandardMaterial({color:0x172944,metalness:.5,roughness:.2}));cabin.position.set(0,1.12,-.15);g.add(cabin);
+ const glass=new THREE.Mesh(new THREE.BoxGeometry(1.03,.32,.08),new THREE.MeshBasicMaterial({color:0x70eaff}));glass.position.set(0,1.18,-.84);g.add(glass);
+ const wheelMat=new THREE.MeshStandardMaterial({color:0x080a12,roughness:1});
+ for(let x of [-.82,.82])for(let z of [-.88,.88]){let w=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.18,10),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.38,z);g.add(w)}
+ const lightMat=new THREE.MeshBasicMaterial({color:0xff4fd8});
+ for(let x of [-.48,.48]){let l=new THREE.Mesh(new THREE.BoxGeometry(.25,.12,.04),lightMat);l.position.set(x,.72,1.42);g.add(l)}
+ return g;
+}
+function audioStart(){
+ if(muted)return;
+ try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  if(musicTimer)return;
+  // Original synthesized upbeat electronic loop (no copyrighted recording)
+  const notes=[110,164.81,220,164.81,130.81,196,261.63,196];
+  musicTimer=setInterval(()=>{
+   if(!audioCtx||muted)return;
+   const t=audioCtx.currentTime, f=notes[musicStep++%notes.length];
+   [f,f*2].forEach((hz,i)=>{const o=audioCtx.createOscillator(),gain=audioCtx.createGain();o.type=i?'triangle':'sawtooth';o.frequency.value=hz;gain.gain.setValueAtTime(i?.018:.035,t);gain.gain.exponentialRampToValueAtTime(.001,t+.19);o.connect(gain);gain.connect(audioCtx.destination);o.start(t);o.stop(t+.2)});
+   if(musicStep%4===0){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=55;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.13)}
+  },220);
+ }catch(e){}
+}
+function setSound(){muted=!muted;$('sound').textContent=muted?'🔇 الصوت: إيقاف':'🔊 الصوت: تشغيل';if(!muted)audioStart()}
+function start(){
+ $('menu').classList.add('hidden');$('end').classList.add('hidden');$('hud').classList.remove('hidden');$('controls').classList.remove('hidden');$('mobileHint').classList.remove('hidden');
+ playing=true;speed=0;dist=0;lane=0;nitro=0;car.position.x=0;obstacles.forEach((o,i)=>o.position.z=-18-i*23);audioStart();clock.getDelta();
+}
+function finish(){playing=false;$('end').classList.remove('hidden');$('result').textContent='قطعت '+Math.floor(dist)+' متراً — أحسنت القيادة!';}
+function move(d){if(!playing)return;lane=Math.max(-4,Math.min(4,lane+d*1.35))}
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock?clock.getDelta():.016,.04);
+ if(playing){
+  const target=nitro>0?43:29; speed+=(target-speed)*dt*1.5;dist+=speed*dt*1.6;
+  car.position.x+=(lane-car.position.x)*Math.min(1,dt*7);car.rotation.z=(car.position.x-lane)*-.055;
+  camera.position.x+=(car.position.x*.28-camera.position.x)*dt*2;camera.position.y=5.1+Math.sin(performance.now()*.002)*.035;camera.lookAt(car.position.x*.22,1,-7);
+  roadLines.forEach(d=>{d.position.z+=speed*dt*1.9;if(d.position.z>13)d.position.z=-185});
+  obstacles.forEach((o,i)=>{o.position.z+=speed*dt*1.85;if(o.position.z>8){o.position.z=-145-Math.random()*45;o.position.x=[-4,-1.3,1.3,4][Math.floor(Math.random()*4)]}
+   if(Math.abs(o.position.z-car.position.z)<1.7&&Math.abs(o.position.x-car.position.x)<1.25){speed=Math.max(8,speed-18);o.position.z=-100;toast('انتبه! اصطدام 🚧')}
+  });
+  nitro=Math.max(0,nitro-dt);$('speed').textContent=Math.round(speed*4.2);$('distance').textContent=Math.floor(dist);
+  if(dist>1500)finish();
+ }
+ renderer.render(scene,camera);
+}
+function bindHold(id,fn){const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();fn()})}
+bindHold('left',()=>move(-1));bindHold('right',()=>move(1));bindHold('nitro',()=>{if(playing)nitro=2.2});
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')move(-1);if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')move(1);if(e.code==='Space'&&playing)nitro=2.2});
+$('start').onclick=start;$('again').onclick=start;$('home').onclick=()=>{$('end').classList.add('hidden');$('menu').classList.remove('hidden');$('hud').classList.add('hidden');$('controls').classList.add('hidden');$('mobileHint').classList.add('hidden')};
+$('sound').onclick=setSound;
+$('createRoom').onclick=()=>{const room=$('room').value.trim().toUpperCase();if(!room){toast('اكتب اسم الغرفة أولاً');return}if(!config.firebaseEnabled){toast('اللعب Online يحتاج إعداد Firebase — راجع README');$('roomInfo').textContent='الغرفة المطلوبة: '+room+' | أضف إعداد Firebase لتفعيل الاتصال بين الأجهزة.';return} };
+function resize(){if(!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))}
+addEventListener('resize',resize);init3D();
+})();
+</script>
+</body></html>
